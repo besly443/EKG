@@ -1,3 +1,35 @@
-.github/
-  workflows/
-    build-apk.yml
+candidates = [
+              Path('build_app/android/app/build.gradle.kts'),
+              Path('build_app/android/app/build.gradle'),
+          ]
+          gradle_file = next((path for path in candidates if path.exists()), None)
+          if gradle_file is None:
+              raise SystemExit('Android app Gradle file was not generated.')
+
+          content = gradle_file.read_text(encoding='utf-8')
+          content = content.replace('minSdk = flutter.minSdkVersion', 'minSdk = 24')
+          content = content.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 24')
+          content = content.replace('minSdk = 21', 'minSdk = 24')
+          content = content.replace('minSdkVersion 21', 'minSdkVersion 24')
+          gradle_file.write_text(content, encoding='utf-8')
+
+          if 'flutter.minSdkVersion' in content or 'minSdk = 21' in content or 'minSdkVersion 21' in content:
+              raise SystemExit('Could not set Android minSdk to 24.')
+          print(f'Configured minSdk in {gradle_file}')
+          PY
+
+      - name: Install Flutter dependencies
+        working-directory: build_app
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: build_app
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecg-vision-ai-android-apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
